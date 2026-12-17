@@ -1,7 +1,9 @@
 import {
   steel, brass, blue, gold, silver, copper, dark, palette, circle, ring, path,
-  metal, line, label, gear, barrel, screw, spiral, jewel, hand, paintLayer
+  metal, line, label, gear, barrel, screw, jewel, hand, drawFork
 } from './diagram.js';
+
+import { layouts } from './layout.js';
 
 const turn = Math.PI * 2;
 const sprites = new Map();
@@ -39,11 +41,6 @@ function frame(c, id) {
   well.addColorStop(1,'#0b1212');
   c.fillStyle=well;
   c.fill(circle(0,0,147));
-  const lowerBridge=path('M -32 143 Q 66 165 123 80 Q 113 69 97 77 L 54 101 Q 37 108 16 93 Q -15 76 -24 103 Z');
-  metal(c,lowerBridge,palette[id],3,id==='zenith'?'stripes':'brushed');
-  screw(c,-12,126,5,id==='sellita'?blue:steel);
-  screw(c,86,100,4,steel);
-  label(c,{zenith:'685',sellita:'SW 200-1',oris:'473',seiko:'9F82'}[id],37,124,10,'#292f2c',-.24);
   for (let i=0; i<6; i++) {
     const angle = i*turn/6;
     screw(c, 153*Math.cos(angle), 153*Math.sin(angle), 4, id==='sellita' ? blue : steel, angle+.35);
@@ -74,28 +71,37 @@ function mechanical(c,id,t) {
   const beats=t*2;
   const unlock=Math.min(1,(beats%1)*5);
   const step=Math.floor(beats)+unlock;
-  const oris=id==='oris';
-  const wheels=oris
-    ? [[-92,-51,44,'spring'],[-9,-88,47,'spring'],[70,-63,36],[99,-3,31],[69,44,25],[24,46,20,'steel']]
-    : [[-79,-44,61,'spring'],[26,-68,47],[97,-32,33],[92,28,27],[46,50,24,'steel']];
-  wheelTrain(c,wheels,step*.5);
-  const [ex,ey]=wheels.at(-1);
-  const bx=oris?-72:-65, by=70;
-  const pivot=oris?-16:-2;
+  const layout=layouts[id];
+  const [bx,by,radius]=layout.balance;
   const swing=Math.sin(beats*Math.PI);
-  c.save();
-  c.translate(pivot,ey+5);
-  c.rotate(.18*Math.cos(step*Math.PI));
-  const reach=ex-pivot-18;
-  const fork=path(`M -22 -10 L -13 -4 H 5 L ${reach} -20 l 4 4 L 12 0 L ${reach+2} 16 l -5 3 L 4 4 H -13 L -22 10 L -24 6 L -17 0 L -24 -6 Z`);
-  metal(c,fork,steel,2,'plain');
-  jewel(c,0,0,3);
-  for (const side of [-1,1]) {
-    c.fillStyle='#ce174e';
-    c.fillRect(reach-4,side*16-2,9,5);
+  const wheels=[layout.barrel,...layout.train,layout.escape];
+  if(id!=='oris') {
+    line(c,140,0,177,0,'#bac9c8',5);
+    line(c,140,-1,177,-1,'#f9faf0',1);
   }
-  c.restore();
-  part(c,'balance',56,bx,by,swing*2.7,brush=>{
+  if(layout.second) {
+    const [x,y,r]=layout.second;
+    part(c,'second',r+8,x,y,-step*.002,brush=>barrel(brush,0,0,r));
+  }
+  // Draw each compound arbor at its own level. Rotation is exaggerated
+  // upstream so that the slow wheels can be followed in the teaching view.
+  const turns=[.000045,-.00018,.0008,-1/480,1/30];
+  wheels.forEach(([x,y,r],i)=>{
+    const angle=step*turn*turns[i];
+    part(c,'wheel'+i,r+10,x,y,angle,brush=>{
+      if(i===0)barrel(brush,0,0,r);
+      else {
+        gear(brush,0,0,r,i===4?15:Math.round(r*1.6),5,i===4?steel:brass);
+        gear(brush,0,0,id==='zenith'&&i===2?19:8,12,0,steel);
+      }
+    });
+    jewel(c,x,y,2.7);
+  });
+  drawFork(c,layout,.17*Math.cos(step*Math.PI));
+  c.save();
+  c.translate(bx,by);
+  c.scale(radius/48,radius/48);
+  part(c,'balance',56,0,0,swing*2.7,brush=>{
     metal(brush,ring(0,0,48,42),brass,3,'turned');
     for(let i=0;i<3;i++){
       brush.rotate(turn/3);
@@ -109,10 +115,11 @@ function mechanical(c,id,t) {
     const u=i/420;
     const angle=u*turn*8 + swing*2.7*(1-u);
     const radius=5+u*32;
-    c.lineTo(bx+Math.cos(angle)*radius,by+Math.sin(angle)*radius);
+    c.lineTo(Math.cos(angle)*radius,Math.sin(angle)*radius);
   }
   c.lineWidth=1.15;c.strokeStyle='#c3def2';c.stroke();
-  jewel(c,bx,by,4);
+  jewel(c,0,0,4);
+  c.restore();
 }
 
 function quartz(c,t) {
@@ -142,77 +149,63 @@ function quartz(c,t) {
   wheelTrain(c,[[13,52,21,'motor'],[66,72,35],[95,12,32,'steel']],(2*Math.floor(t/2)+pulse)*2.5);
 }
 
-function dial(c,id,t) {
-  const oris=id==='oris', zenith=id==='zenith', quartz=id==='seiko';
-  const seconds=(t%12)-6;
-  const ticks=quartz?Math.floor(seconds):Math.floor(seconds*8)/8;
-  const jump=Math.min(1,Math.max(0,seconds*8+1));
-  part(c,'dial',180,0,0,0,brush=>{
-    const sunray=brush.createConicGradient(-.75,0,0);
-    const colors=oris?['#254353','#7195a2','#40647a']:['#0c191b','#394748','#1d3031'];
-    [0,1,2,0,1,2,0].forEach((shade,i)=>sunray.addColorStop(i/6,colors[shade]));
-    brush.fillStyle=sunray;
-    brush.fill(circle(0,0,168));
-    for(let i=0;i<1100;i++) {
-      const a=i*turn/1100;
-      line(brush,0,0,Math.cos(a)*163,Math.sin(a)*163,'#ffffff0b',.23);
+// An illustrative motion works. Both gear pairs share the same center
+// distance and module. Their reductions give 12:1, then 2:1 to the calendar.
+function display(c,id,hours) {
+  const oris=id==='oris',zenith=id==='zenith';
+  const day=Math.floor(hours/24);
+  const dateStep=turn/31;
+  const aperture=zenith?Math.PI/4:0;
+  const minuteAngle=turn*hours;
+  const hourAngle=minuteAngle/12;
+  const driverAngle=-hourAngle/2;
+  part(c,'base',180,0,0,0,brush=>frame(brush,id));
+  part(c,'calendar',168,0,0,oris?0:day*dateStep,brush=>{
+    metal(brush,ring(0,0,158,133),silver,2,'plain');
+    for(let i=0;i<31;i++){
+      const a=oris?(i+1)*dateStep-Math.PI/2:aperture+i*dateStep;
+      const number=oris?i+1:(45-i)%31+1;
+      label(brush,String(number),145*Math.cos(a),145*Math.sin(a),12,'#16241d',oris?a+Math.PI/2:aperture+i*dateStep);
     }
-    metal(brush,ring(0,0,167,160),palette[id],3,'turned');
-    for(let i=0;i<60;i++){
-      const start=oris?131:151;
-      line(brush,0,-start,0,-start+(i%5?5:15),i%5?'#dfd9c5':'#ffdd93',i%5?1:4);
-      brush.rotate(turn/60);
-    }
-    if(oris) {
-      for(let i=1;i<=31;i++){
-        brush.rotate(turn/31);
-        label(brush,String(i),0,-146,11,'#fff4cc');
-      }
-    }
-    if(zenith) {
-      brush.save();
-      brush.translate(72,-40);
-      for(let i=0;i<=20;i++) {
-        brush.save();
-        brush.rotate(-.95+i*.095);
-        line(brush,0,-39,0,i%5?-36:-32,i<4?'#db7161':'#ffefd0',1.3);
-        brush.restore();
-      }
-      hand(brush,0,0,37,1.8,-63,brass);
-      screw(brush,0,0,2.5);
-      brush.restore();
-    }
-    label(brush, {sellita:'SW200-1',zenith:'ELITE 685',oris:'CALIBRE 473',seiko:'9F82'}[id],0,oris?-70:70,12,'#f1e5bc');
   });
-  if(oris) hand(c,0,0,143,2.5,360*(15+jump)/31-90,blue,true);
-  else {
+  if(!oris){
+    c.strokeStyle='#ffac50';c.lineWidth=3;
     c.save();
-    c.translate(zenith?0:119,zenith?116:0);
-    c.fillStyle='#fff4d8';c.fillRect(-16,-12,32,24);
-    const windowPath=new Path2D();
-    windowPath.rect(-16,-12,32,24);
-    c.clip(windowPath);
-    label(c,'15',0,-24*jump,17);
-    label(c,'16',0,24*(1-jump),17);
+    c.rotate(aperture);
+    c.strokeRect(132,-11,26,22);
     c.restore();
   }
-  hand(c,0,0,84,7,seconds/120-90,brass);
-  hand(c,0,0,124,4,seconds/10-90,silver);
-  const x=zenith?-88:0,y=oris?84:0;
-  if(zenith||oris) {
-    metal(c,ring(x,y,34,32),steel,1,'plain');
-    for(let i=0;i<12;i++){
-      const a=i*turn/12;
-      line(c,x+31*Math.cos(a),y+31*Math.sin(a),x+27*Math.cos(a),y+27*Math.sin(a),'#fff0cf');
-    }
+  const driverBearing=Math.atan2(-63,-47.25);
+  const driverPhase=(driverBearing*144-Math.PI)/96;
+  const drawWheel=(key,x,y,teeth,angle,tone)=>{
+    const r=(teeth+2)*.546875;
+    part(c,key,r+8,x,y,angle,brush=>gear(brush,0,0,r,teeth,teeth>20?5:0,tone));
+  };
+  drawWheel('driver',-47.25,-63,96,driverAngle+driverPhase,steel);
+  c.save();
+  c.translate(-47.25,-63);
+  c.rotate(driverBearing+driverAngle);
+  line(c,0,0,56,0,'#ff6946',4);
+  c.fillStyle='#ff6946';c.fill(circle(55,0,4));
+  c.restore();
+  drawWheel('hour',0,0,48,hourAngle,brass);
+  drawWheel('small',32.8125,0,12,-minuteAngle/3+Math.PI/12,steel);
+  c.globalAlpha=.76;
+  drawWheel('minute',32.8125,0,45,-minuteAngle/3,brass);
+  c.globalAlpha=1;
+  drawWheel('cannon',0,0,15,minuteAngle,steel);
+  for(let i=0;i<60;i++) {
+    c.rotate(turn/60);
+    line(c,0,-128,0,i%5?-125:-119,'#fff8d9',i%5?.7:2);
   }
-  hand(c,x,y,zenith||oris?30:139,1.7,ticks*6-90,copper);
-  screw(c,x,y,3);
-  jewel(c,0,0,4);
+  hand(c,0,0,79,5,30*hours-90,brass);
+  hand(c,0,0,117,3,360*hours-90,silver);
+  if(oris)hand(c,0,0,144,2,360*(15+day)/31-90,blue,true);
+  screw(c,0,0,4,steel);
 }
 
-export function showScene(canvas,id,scene,layer,time) {
-  const key=id+scene+layer;
+export function showScene(canvas,id,scene,time) {
+  const key=id+scene;
   if(key!==currentScene) {
     sprites.clear();
     currentScene=key;
@@ -226,35 +219,13 @@ export function showScene(canvas,id,scene,layer,time) {
   const c=canvas.getContext('2d');
   c.resetTransform();
   c.clearRect(0,0,width,height);
-  const scale=Math.min(w-18,h-84)*density/354;
-  c.setTransform(scale,0,0,scale,width/2,height/2);
-  if(scene==='detail') {
-    // Fit the actual silhouette, including off-center rotors and small indicators.
-    if(!sprites.has('close')) {
-      const source=document.createElement('canvas');
-      source.width=source.height=1110;
-      const brush=source.getContext('2d');
-      brush.setTransform(3,0,0,3,555,555);
-      paintLayer(brush,id,layer);
-      const pixels=brush.getImageData(0,0,1110,1110).data;
-      let left=1110,top=1110,right=0,bottom=0;
-      for(let i=3;i<pixels.length;i+=4) {
-        if(!pixels[i])continue;
-        const x=(i>>2)%1110,y=Math.floor((i>>2)/1110);
-        left=Math.min(left,x);right=Math.max(right,x);
-        top=Math.min(top,y);bottom=Math.max(bottom,y);
-      }
-      sprites.set('close',{source,left,top,sw:right-left+1,sh:bottom-top+1});
-    }
-    const {source,left,top,sw,sh}=sprites.get('close');
-    const zoom=Math.min((width-32*density)/sw,(height-88*density)/sh);
-    c.resetTransform();
-    c.imageSmoothingQuality='high';
-    c.drawImage(source,left,top,sw,sh,(width-sw*zoom)/2,(height-sh*zoom)/2,sw*zoom,sh*zoom);
-  } else if(scene==='dial') dial(c,id,time);
+  const scale=Math.min(w-18,h-70)/354;
+  c.setTransform(scale*density,0,0,scale*density,width/2,height/2);
+  if(scene==='display') display(c,id,time);
   else {
     part(c,'plate',180,0,0,0,brush=>frame(brush,id));
     if(id==='seiko') quartz(c,time);
     else mechanical(c,id,time);
   }
+  return scale;
 }

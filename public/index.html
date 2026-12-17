@@ -28,20 +28,21 @@
         <div class="instrument-main">
           <div class="modes" role="group" aria-label="View">
             <button data-mode="stack" aria-pressed="true">Exploded</button>
-            <button data-mode="detail" aria-pressed="false">Close-up</button>
             <button data-mode="train" aria-pressed="false">▶ In motion</button>
-            <button data-mode="dial" aria-pressed="false">▶ Midnight</button>
+            <button data-mode="display" aria-pressed="false">Hands &amp; date</button>
           </div>
           <div class="viewer" aria-label="Interactive movement diagram">
             <div class="viewer-top"><span><i></i> <span id="figure-label"></span></span><span>SCHEMATIC<span class="scale-note"><b> / </b> NOT TO SCALE</span></span></div>
             <canvas id="movement" role="img"></canvas>
+            <div id="markers" hidden></div>
             <div id="diagram-labels" class="diagram-labels"></div>
             <div class="viewer-bottom"><span>CASEBACK SIDE</span><span>DIAL SIDE</span></div>
           </div>
           <div class="scene-controls" hidden>
             <button id="play"></button>
             <span id="caption"></span>
-            <select id="assembly" aria-label="Assembly"></select>
+            <input type="range" id="hours" min="720" max="2160" step="1" aria-label="Explore 24 hours from noon">
+            <output for="hours" id="clock"></output>
           </div>
           <div class="viewer-controls">
             <button id="collapse" aria-label="Assemble movement" title="Assemble movement">−</button>

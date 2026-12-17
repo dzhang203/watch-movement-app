@@ -1,3 +1,4 @@
+import { trainKey, displayKey } from './layout.js';
 import { showScene } from './motion.js';
 import { chapters, movements } from './data.js';
 import { drawDiagram } from './diagram.js';
@@ -23,7 +24,11 @@ let playing = false;
 let elapsed = 0;
 let lastTime = 0;
 let timer;
-const assembly = $('#assembly');
+const hours=$('#hours');
+const markers=$('#markers');
+let selectedPart=0;
+let keyEntries=[];
+let sceneScale=0;
 const play = $('#play');
 
 function setPlayback(active) {
@@ -35,7 +40,9 @@ function setPlayback(active) {
     const now=performance.now();
     const bounds=canvas.getBoundingClientRect();
     if(!document.hidden && bounds.bottom>0 && bounds.top<innerHeight) {
-      elapsed+=(now-lastTime)/1000;
+      const seconds=(now-lastTime)/1000;
+      elapsed+=mode==='display'?seconds*.5:seconds;
+      if(mode==='display'&&elapsed>=36)elapsed-=24;
       renderScene();
     }
     lastTime=now;
@@ -44,14 +51,27 @@ function setPlayback(active) {
 
 function renderScene() {
   const id=current==='tour'?'sellita':current;
-  showScene(canvas,id,mode,Number(assembly.value),elapsed);
+  const scale=showScene(canvas,id,mode,elapsed);
+  if(mode==='display') {
+    hours.value=Math.floor(elapsed*60);
+    const minutes=Math.floor(elapsed*60+.00001);
+    const time=two(Math.floor(minutes/60)%24)+':'+two(minutes%60);
+    $('#clock').textContent=time;
+    hours.setAttribute('aria-valuetext',time);
+  }
+  if(scale!==sceneScale) {
+    sceneScale=scale;
+    positionMarkers();
+  }
 }
 
-function changeMode(next) {
+function changeMode(next,focus=0) {
   mode=next;
-  elapsed=0;
+  elapsed=mode==='display'?21.25:0;
+  sceneScale=0;
+  selectedPart=focus;
   const stacked=mode==='stack';
-  const detail=mode==='detail';
+  const display=mode==='display';
   const id=current==='tour'?'sellita':current;
   const movement=movements[id];
   for(const button of document.querySelectorAll('[data-mode]')) {
@@ -61,18 +81,14 @@ function changeMode(next) {
   $('.scene-controls').hidden=stacked;
   $('.viewer-bottom').hidden=!stacked;
   annotations.hidden=!stacked;
-  assembly.hidden=!detail;
-  play.hidden=detail;
-  assembly.innerHTML=movement.layers.map(([index,,name])=>`<option value="${index}">${name}</option>`).join('');
-  assembly.value=current==='tour'?chapters[chapter].layer:viewState[current].selected??2;
-  let caption='Inspect an assembly';
-  if(mode==='dial') caption='Six seconds either side of midnight · real time';
-  if(mode==='train') caption=id==='seiko'
-    ? 'Twin pulses · slowed for clarity'
-    : 'Balance at ¼ speed · simplified gear ratios';
+  markers.hidden=stacked;
+  hours.hidden=!display;
+  $('#clock').hidden=!display;
+  keyEntries=display?displayKey(id):trainKey(id);
+  const caption=display?'30 min/s':id==='seiko'?'Twin pulses · slowed for clarity':'Balance at ¼ speed · illustrative gearing';
   $('#caption').textContent=caption;
   canvas.setAttribute('aria-label',stacked?`Exploded schematic of ${movement.name}`:`${movement.name} · ${caption}`);
-  setPlayback(!detail && !stacked);
+  setPlayback(!stacked);
   renderInfo();
   scheduleDraw();
 }
@@ -82,11 +98,76 @@ $('.modes').addEventListener('click',event=>{
   if(button)changeMode(button.dataset.mode);
 });
 play.addEventListener('click',()=>setPlayback(!playing));
-assembly.addEventListener('change',()=>{
-  viewState[current].selected=Number(assembly.value);
-  renderInfo();
-  scheduleDraw();
+hours.addEventListener('input',()=>{
+  setPlayback(false);
+  elapsed=Number(hours.value)/60;
+  renderScene();
 });
+
+function positionMarkers() {
+  markers.replaceChildren();
+  const w=canvas.clientWidth,h=canvas.clientHeight;
+  const wide=w>620;
+  const showNames=w>690;
+  const leftSide=keyEntries.map((entry,i)=>i).sort((a,b)=>keyEntries[a][0][0]-keyEntries[b][0][0]).slice(0,Math.ceil(keyEntries.length/2));
+  const placed=[];
+  keyEntries.forEach(([[x,y],name],index)=>{
+    const button=document.createElement('button');
+    button.type='button';
+    button.className='marker';
+    button.dataset.part=index;
+    button.setAttribute('aria-label',name);
+    button.setAttribute('aria-pressed',index===selectedPart);
+    button.textContent=index+1;
+    const px=w/2+x*sceneScale,py=h/2+y*sceneScale;
+    const right=x>0;
+    // Move the badges off the working pivots, keeping their leaders attached.
+    const preferred=Math.atan2(y>0?1:-1,right?1.5:-1.5);
+    let left,top;
+    for(let attempt=0;attempt<48;attempt++){
+      const distance=(wide?42:24)+Math.floor(attempt/12)*10;
+      const angle=preferred+Math.ceil(attempt/2)*(attempt%2?-1:1)*Math.PI/6;
+      left=px+Math.cos(angle)*distance;
+      top=py+Math.sin(angle)*distance;
+      const fits=left>14 && left<w-14 && top>36 && top<h-14;
+      if(fits && placed.every(([a,b])=>Math.hypot(left-a,top-b)>29))break;
+    }
+    if(showNames) {
+      const west=leftSide.includes(index);
+      const side=keyEntries.map((entry,i)=>i).filter(i=>leftSide.includes(i)===west)
+        .sort((a,b)=>keyEntries[a][0][1]-keyEntries[b][0][1]);
+      top=65+(h-130)*(side.indexOf(index)+.5)/side.length;
+      left=west?130:w-130;
+      const tag=document.createElement('span');
+      tag.className=west?'west':'east';
+      tag.textContent=name.split(' · ')[0];
+      button.append(tag);
+    }
+    placed.push([left,top]);
+    const dx=left-px,dy=top-py;
+    button.style.left=left+'px';
+    button.style.top=top+'px';
+    const stem=document.createElement('span');
+    stem.className='leader';
+    stem.style.width=Math.hypot(dx,dy)+'px';
+    stem.style.transform='rotate('+Math.atan2(-dy,-dx)+'rad)';
+    if(showNames)stem.classList.add('extended');
+    button.append(stem);
+    markers.append(button);
+  });
+}
+
+function selectPart(event) {
+  const button=event.target.closest('[data-part]');
+  if(!button)return;
+  selectedPart=Number(button.dataset.part);
+  for(const node of exhibit.querySelectorAll('[data-part]')) {
+    node.setAttribute('aria-pressed',Number(node.dataset.part)===selectedPart);
+  }
+  $('#explanation').textContent=keyEntries[selectedPart][2];
+}
+markers.addEventListener('click',selectPart);
+info.addEventListener('click',selectPart);
 
 const tabName = id => id==='tour'?'Guided tour':movements[id].tab;
 const two = number => String(number).padStart(2,'0');
@@ -112,6 +193,15 @@ function setTab(id) {
   syncControls();
   scheduleDraw();
 }
+
+const comparison=`
+  <section class="comparison">
+    <h3>How compact is the Elite 685?</h3>
+    <p>Both movements fit a 25.60 mm opening and beat at 4 Hz. Sellita specifies a height of 4.60 mm. Zenith’s Elite service guide lists the 685 at 4.48 mm, just 0.12 mm thinner. These are movement dimensions. The 03.1125.685 watch case measures 37 mm across.</p>
+    <p>Look at the fourth wheel. Sellita puts it at the center for sweep seconds. Zenith uses a double third wheel and places the seconds pivot at nine on the dial. It also fits a differential and reserve display into a similar footprint.</p>
+    <p>In motion shows the back with the stem at right. Pivot positions are estimated from the workshop drawings. The cutaway combines levels and simplifies wheel sizes and speeds.</p>
+    ${sourceLinks({sources:[movements.sellita.sources[0],...movements.zenith.sources.slice(0,2)]})}
+  </section>`;
 
 function renderDetails(movement) {
   if(field)resizeObserver.unobserve(field);
@@ -141,8 +231,9 @@ function renderDetails(movement) {
         <div class="section-kicker">${movement.type}</div>
         <h2 id="parts-title">Components & finish</h2>
         <p>${movement.finish}</p>
+        ${current==='sellita'||current==='zenith'?comparison:''}
         <div class="parts">${movement.layers.map((item)=>`<article><h3>${item[2]}</h3><p>${item[3]}</p></article>`).join('')}</div>
-        ${sourceLinks(movement)}
+        ${sourceLinks({sources:movement.sources.slice(current==='zenith'?2:current==='sellita'?1:0)})}
       </section>`;
   }
 }
@@ -150,7 +241,25 @@ function renderDetails(movement) {
 function renderInfo() {
   const isTour=current==='tour';
   const movement=movements[isTour?'sellita':current];
-  if(isTour && mode==='stack'){
+  if(mode!=='stack') {
+    const display=mode==='display';
+    const id=isTour?'sellita':current;
+    const orientation=id==='zenith'||id==='sellita'?'Caseback view · stem at right':'Functional layout';
+    const intro=display?'Drag through a day. Silver shows minutes, gold shows hours. The red marker tracks one calendar cycle for every two turns of the hour hand.':
+      'Select a part to trace its role. The hour and date gears sit on the dial side.';
+    info.innerHTML=`<div class="step-label">${display?'DIAL SIDE · EXAMPLE RATIOS':orientation.toUpperCase()}</div>
+      <h2 class="scene-title">${display?'Hands & date':movement.name}</h2>
+      <p>${intro}</p>
+      <div class="key-list">${keyEntries.map(([,name],i)=>`<button data-part="${i}" aria-pressed="${i===selectedPart}"><b>${i+1}</b>${name}</button>`).join('')}</div>
+      <p id="explanation" aria-live="polite">${keyEntries[selectedPart][2]}</p>
+      ${display?'<p class="model-note">Example tooth counts illustrate the ratios. Seconds run on a separate shaft, omitted here.</p>':'<div class="outputs"><button class="part-button" data-output="0">Minutes ↗</button><button class="part-button" data-output="2">Hours ↗</button><button class="part-button" data-output="3">Date drive ↗</button></div>'}`;
+    actions.innerHTML='';
+    for(const button of info.querySelectorAll('[data-output]')) {
+      button.addEventListener('click',()=>changeMode('display',Number(button.dataset.output)));
+    }
+    return;
+  }
+  if(isTour){
     const item=chapters[chapter];
     info.innerHTML=`<div class="step-label"><i></i> GUIDED TOUR / ${two(chapter+1)} OF ${two(chapters.length)}</div>
       <h2>${item.name}</h2><div class="type">SELLITA SW200-1</div><p>${item.summary}</p>
@@ -164,10 +273,7 @@ function renderInfo() {
       else button.removeAttribute('aria-current');
     }
   } else {
-    const selected=mode==='detail'?Number(assembly.value):viewState[current].selected;
-    let chosen=movement.layers.find(item=>item[0]===selected);
-    if(mode==='dial') chosen=movement.layers.at(-1);
-    if(mode==='train') chosen=movement.layers.find(item=>item[0]===3);
+    const chosen=movement.layers.find(item=>item[0]===viewState[current].selected);
     info.innerHTML=`<div class="step-label"><i></i> ${movement.type}</div>
       <h2>${movement.name}</h2><p>${movement.description}</p>
       <dl class="stats">${movement.stats.map(([name,value])=>`<div><dt>${name}</dt><dd>${value}</dd></div>`).join('')}</dl>
@@ -228,7 +334,10 @@ function draw() {
   if(mode==='stack') {
     const items=drawDiagram(canvas,{id,layers:movement.layers,spread,layer,feature:tour?chapters[chapter].key:null});
     syncLabels(items,movement,layer);
-  } else renderScene();
+  } else {
+    sceneScale=0;
+    renderScene();
+  }
   if(field) {
     const item=chapters[readingChapter];
     field.setAttribute('aria-label',`Exploded Sellita SW200-1 highlighting ${item.name}`);

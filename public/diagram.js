@@ -1,3 +1,4 @@
+import { layouts } from './layout.js';
 const TAU = 2 * Math.PI;
 const steel = ['#e5e9e2','#818c86','#edf0e7','#606d69','#a4afaa'];
 const nickel = ['#e5dfce','#8b887d','#deded0','#676963','#b5b2a4'];
@@ -33,7 +34,7 @@ function rim(c,p,thickness,tone) {
   const edge = c.createLinearGradient(-155,0,155,0);
   [3,4,1,0,4,3,1,4,0,3,4].forEach((shade,i)=>edge.addColorStop(i/10,tone[shade]));
   for(let z=thickness;z>=1;z--) {
-    c.setTransform(transform.a,transform.b,transform.c,transform.d,transform.e,transform.f+transform.a*z);
+    c.setTransform(transform.a,transform.b,transform.c,transform.d,transform.e,transform.f+Math.hypot(transform.a,transform.c)*z);
     c.fillStyle = z===thickness ? '#141918' : edge;
     c.fill(p,'evenodd');
     if(z===thickness) {
@@ -61,6 +62,15 @@ function metal(c,p,tone,thickness=4,finish='brushed') {
       c.lineWidth=.27;
       c.stroke(circle(0,0,r));
     }
+  } else if(finish==='waves') {
+    const bands=c.createRadialGradient(0,0,0,0,0,165);
+    for(let i=0;i<9;i++) {
+      bands.addColorStop(i/9,'#20313560');
+      bands.addColorStop((i+.4)/9,'#fdfcf630');
+      bands.addColorStop((i+.98)/9,'#ffffff75');
+    }
+    c.fillStyle=bands;
+    c.fillRect(-170,-170,340,340);
   } else if(finish==='stripes') {
     for(let x=-275;x<220;x+=26) {
       const gradient=c.createLinearGradient(x,0,x+26,0);
@@ -192,22 +202,41 @@ function star(x,y,r) {
 }
 function rotor(c,id) {
   const zenith=id==='zenith', tone=palette[id];
-  const blade=path(zenith
-    ? 'M -161 9 C -160 -85 -91 -157 5 -158 C 72 -159 131 -116 151 -63 L 100 -38 Q 81 -49 55 -36 L 31 -7 Q 17 19 -9 19 Q -33 19 -48 -1 L -80 -22 Q -99 -28 -111 -11 L -149 27 Z'
-    : 'M -159 13 C -159 -76 -95 -156 -3 -157 C 75 -159 136 -112 155 -38 L 110 -24 Q 83 -65 46 -37 Q 21 -6 18 14 Q -4 34 -27 13 Q -43 -20 -71 -26 Q -111 -38 -126 16 Z');
-  if(zenith) blade.addPath(star(18,-72,43));
-  else blade.addPath(path('M -72 -52 Q -42 -89 13 -84 Q 53 -81 75 -59 Q 35 -48 14 -21 Q -5 -6 -23 -18 Q -45 -45 -72 -52 Z'));
+  if(zenith) {
+    const weight=path('M -158 4 A 158 158 0 0 0 158 4 Q 130 3 101 15 Q 77 26 57 -2 Q 20 -48 -18 -37 Q -40 -31 -63 0 Q -76 20 -105 12 Q -133 3 -158 4 Z');
+    metal(c,weight,steel,9,'brushed');
+    const panel=path('M -136 23 A 138 138 0 0 0 136 23 Q 78 48 56 18 Q 0 82 -56 18 Q -80 43 -136 23 Z');
+    metal(c,panel,silver,2,'plain');
+    c.save();
+    c.clip(panel);
+    for(let x=-140;x<144;x+=6) {
+      for(let y=12;y<145;y+=14) {
+        const weave=path(`M ${x} ${y} q 6 7 0 14 q -6 -7 0 -14`);
+        c.strokeStyle='#474f56';c.lineWidth=.85;c.stroke(weave);
+        c.strokeStyle='#ffffffa0';c.lineWidth=.3;c.stroke(weave);
+      }
+    }
+    c.restore();
+    metal(c,path('M -46 78 h 92 v 19 h -92 Z'),silver,1,'plain');
+    c.fillStyle='#3a4042';c.fill(star(0,63,10));
+    label(c,'ZENITH',0,88,16);
+    label(c,'Elite',0,114,14);
+    for(const offset of [-10,0,10])screw(c,offset,offset?7:-9,5,steel,.3);
+    return;
+  }
+  const blade=path('M -159 13 C -159 -76 -95 -156 -3 -157 C 75 -159 136 -112 155 -38 L 110 -24 Q 83 -65 46 -37 Q 21 -6 18 14 Q -4 34 -27 13 Q -43 -20 -71 -26 Q -111 -38 -126 16 Z');
+  blade.addPath(path('M -72 -52 Q -42 -89 13 -84 Q 53 -81 75 -59 Q 35 -48 14 -21 Q -5 -6 -23 -18 Q -45 -45 -72 -52 Z'));
   metal(c,blade,tone,10,'stripes');
   const edge=path('M -160 11 C -160 -79 -94 -156 -5 -157 C 68 -159 132 -118 154 -47 L 140 -44 C 119 -108 62 -142 -7 -143 C -82 -142 -142 -75 -145 7 Z');
-  metal(c,edge,zenith?steel:nickel,5,'brushed');
+  metal(c,edge,nickel,5,'brushed');
   metal(c,circle(0,0,26),tone,6);
   metal(c,ring(0,0,18,12),dark,3,'plain');
   for(let i=0;i<8;i++) {
     const a=i*TAU/8;c.fillStyle='#d8ddd2';c.fill(circle(Math.cos(a)*14.9,Math.sin(a)*14.9,2.15));
   }
   screw(c,0,0,7,steel);
-  label(c,zenith?'ZENITH':'SELLITA',zenith?-88:-65,zenith?-68:-99,15,'#3e4843',zenith?-.74:-.32);
-  if(!zenith) label(c,'SW 200-1  •  SWISS MADE',64,-96,10,'#41483d',.36);
+  label(c,'SELLITA',-65,-99,15,'#3e4843',-.32);
+  label(c,'SW 200-1  •  SWISS MADE',64,-96,10,'#41483d',.36);
 }
 function automatic(c,id) {
   const zenith=id==='zenith';
@@ -216,7 +245,7 @@ function automatic(c,id) {
     : 'M -127 -31 Q -116 -70 -65 -78 L -14 -92 Q 8 -99 29 -80 L 50 -66 Q 85 -80 107 -51 Q 129 -28 104 -8 Q 86 9 59 -1 L 18 -23 Q 3 -30 -17 -5 L -38 26 Q -63 49 -82 28 Z');
   bridge.addPath(circle(-39,-43,15));bridge.addPath(circle(5,-52,12));
   gear(c,-39,-39,23,31,0,brass);gear(c,7,-49,23,31,0,brass);
-  metal(c,bridge,palette[id],7,'stripes');
+  metal(c,bridge,palette[id],7,zenith?'waves':'stripes');
   jewel(c,-39,-43,5);jewel(c,5,-52,5);
   screw(c,-98,-33,7,zenith?steel:blue);screw(c,78,-36,7,zenith?steel:blue,-.8);screw(c,-54,15,6,zenith?steel:blue);
 }
@@ -227,9 +256,9 @@ function mechanicalBridges(c,id) {
     : zenith
       ? 'M -147 32 Q -148 -7 -122 -46 Q -88 -96 -35 -106 Q 13 -116 54 -88 Q 76 -70 108 -77 Q 133 -78 144 -58 Q 159 -24 128 -8 L 80 6 Q 64 10 47 43 Q 33 74 9 64 Q -10 55 -29 53 Q -49 49 -74 76 Q -99 98 -130 79 Q -143 68 -147 32 Z'
       : 'M -140 30 Q -151 -34 -115 -76 Q -76 -124 -36 -115 L 9 -101 Q 27 -92 53 -105 Q 78 -115 95 -100 L 132 -66 Q 153 -43 137 -18 Q 125 -1 98 3 L 47 4 Q 36 8 25 31 L 5 64 Q -7 79 -29 73 L -52 67 Q -80 61 -93 85 Q -117 109 -131 82 Z');
-  const bearings=[[-10,-16,13],[-70,-39,9],[58,-37,10],[-108,31,9]];
+  const bearings=layouts[id].train.filter(([,y])=>y<55).map(([x,y])=>[x,y,9]);
   for(const [x,y,r] of bearings)bridge.addPath(circle(x,y,r));
-  metal(c,bridge,tone,8,oris?'brushed':'stripes');
+  metal(c,bridge,tone,8,oris?'brushed':zenith?'waves':'stripes');
   for(const [x,y,r] of bearings) {
     c.save();
     c.translate(x,y);
@@ -237,18 +266,13 @@ function mechanicalBridges(c,id) {
     jewel(c,0,0,5.4);
     c.restore();
   }
-  [[-90,-57],[-124,58],[100,-48],[oris?65:-102,-9]].forEach(([x,y],i)=>screw(c,x,y,6.3,id==='sellita'?blue:steel,.4+i*.9));
-  const [bx,by,br]=positions(id).balance;
+  [[-96,-44],[-124,58],[100,-48],[oris?65:-102,-9]].forEach(([x,y],i)=>screw(c,x,y,6.3,id==='sellita'?blue:steel,.4+i*.9));
+  const [bx,by,br]=layouts[id].balance;
   balance(c,bx,by,br,oris?nickel:brass);
   const cock=path(`M ${bx-26} ${by-37} q 14 -9 25 4 l 22 24 q 9 15 -4 22 q -9 7 -19 -2 l -30 -28 q -10 -12 6 -20 z`);
-  metal(c,cock,tone,4,oris?'brushed':'stripes');
+  metal(c,cock,tone,4,oris?'brushed':zenith?'waves':'stripes');
   jewel(c,bx+3,by+2,5);screw(c,bx-22,by-27,5,id==='sellita'?blue:steel,.2);
-  label(c,oris?'ORIS   /   CAL. 473':zenith?'ELITE 685':'TWENTY-SIX JEWELS',-38,-68,oris?13:10,'#424a40',-.15);
-}
-function positions(id) {
-  if(id==='oris')return { barrel:[-67,-47,49], second:[38,-67,49], train:[[54,20,40],[8,52,28],[-45,50,29]], escape:[-89,17,21], balance:[111,57,38] };
-  if(id==='zenith')return { barrel:[-77,-49,57], train:[[-5,-4,46],[66,-34,31],[87,24,28]], escape:[54,66,22], balance:[-82,54,42] };
-  return { barrel:[-82,-37,57], train:[[-6,-4,48],[69,-33,31],[82,26,31]], escape:[44,69,23], balance:[-61,76,43] };
+  label(c,oris?'ORIS   /   CAL. 473':zenith?'ELITE 685':'TWENTY-SIX JEWELS',0,-70,oris?13:10,zenith?'#9f641c':'#424a40',-.15);
 }
 function mainPlate(c,id) {
   const seiko=id==='seiko', tone=palette[id];
@@ -265,15 +289,15 @@ function mainPlate(c,id) {
     label(c,'9F82',-53,-86,17,'#53432b');
     return;
   }
-  const coords=positions(id);
+  const coords=layouts[id];
   barrel(c,...coords.barrel);
   if(coords.second)barrel(c,...coords.second);
-  coords.train.forEach(([x,y,r],i)=>gear(c,x,y,r,45-i*6,4));
+  coords.train.forEach(([x,y,r],i)=>{
+    gear(c,x,y,r,45-i*6,4);
+    if(id==='zenith'&&i===1)gear(c,x,y,19,24,3,steel);
+  });
   gear(c,...coords.escape,17,3,id==='oris'?dark:steel);
-  const [ex,ey]=coords.escape;
-  const fork=path(`M ${ex-34} ${ey+24} l 14 -25 4 2 -6 15 20 4 0 5 -21 0 -14 11 -5 -3 z`);
-  metal(c,fork,steel,3,'plain');
-  jewel(c,ex-18,ey+8,2.8);jewel(c,ex-4,ey+23,2.6);
+  drawFork(c,coords,0);
 }
 function calendar(c,id) {
   const oris=id==='oris';
@@ -373,10 +397,24 @@ function shield(c) {
 
 function paintLayer(c,id,index) {
 
-  if(index===0){ if(id==='seiko')battery(c);else rotor(c,id); }
+  if(index===0){
+    if(id==='seiko')battery(c);
+    else {
+      if(id==='zenith') c.rotate(-Math.PI/2);
+      rotor(c,id);
+    }
+  }
   if(index===1){ if(id==='seiko')circuit(c);else if(id==='oris')reserve(c);else automatic(c,id); }
   if(index===2){ if(id==='seiko')shield(c);else mechanicalBridges(c,id); }
   if(index===3)mainPlate(c,id);
+  if(index===6) {
+    metal(c,ring(0,0,111,83),steel,4,'perlage');
+    gear(c,49,-70,37,46,5);
+    gear(c,49,-70,19,26,3,steel);
+    gear(c,78,-39,23,31,4);
+    gear(c,59,-12,17,22,3);
+    gear(c,67,14,16,21,3,steel);
+  }
   if(index===4)calendar(c,id);
   if(index===5)hands(c,id);
 }
@@ -445,7 +483,7 @@ export function drawDiagram(canvas,{id,layer,feature,spread,layers,small=false})
   c.restore();
   const current=pos.find(item=>item.index===layer);
   if(current && amount>.22 && feature) {
-    const coords=positions(id);
+    const coords=layouts[id];
     const targets={barrel:coords.barrel,train:coords.train[1],escape:coords.escape,balance:coords.balance,hands:[0,0,43],date:[89,91,25]};
     const [tx,ty,r]=targets[feature];
     c.strokeStyle='#ffe5a0';c.lineWidth=1.2;c.setLineDash([4,3]);
@@ -468,3 +506,18 @@ export function drawDiagram(canvas,{id,layer,feature,spread,layers,small=false})
 
 export { steel, brass, blue, gold, silver, copper, dark, palette, circle, ring, path,
   metal, line, label, gear, barrel, screw, spiral, jewel, hand, paintLayer };
+
+export function drawFork(c,layout,angle) {
+  const [x,y]=layout.fork;
+  const [ex,ey,r]=layout.escape;
+  const length=Math.hypot(ex-x,ey-y)-r*.78;
+  c.save();
+  c.translate(x,y);
+  c.rotate(Math.atan2(ey-y,ex-x)+angle);
+  const fork=path(`M -25 -8 L -15 -3 H 3 L ${length} -13 l 4 4 L 9 0 L ${length+4} 9 l -4 4 L 3 3 H -15 L -25 8 L -26 5 L -19 0 L -26 -5 Z`);
+  metal(c,fork,steel,2,'plain');
+  jewel(c,0,0,3);
+  c.fillStyle='#e8275b';
+  for(const side of [-1,1])c.fillRect(length-3,side*10-2,8,5);
+  c.restore();
+}
