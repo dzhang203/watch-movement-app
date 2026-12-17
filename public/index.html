@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f7f5ef">
+  <title>Movement Atlas</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="frame mast-inner">
+      <a class="wordmark" href="#tour" aria-label="Movement Atlas, guided tour"><span class="brand-icon" aria-hidden="true">✳</span> Movement Atlas</a>
+      <span class="mast-caption">A FIELD GUIDE TO WATCH MOVEMENTS</span>
+      <form action="/logout" method="post"><button class="sign-out" type="submit">Sign out <span aria-hidden="true">↗</span></button></form>
+    </div>
+  </header>
+  <main class="frame">
+    <div class="intro">
+      <div class="eyebrow"><i></i> THE MOVEMENT COLLECTION</div>
+      <h1>Inside the movement<span>.</span></h1>
+      <p>Explore what powers a watch, how it keeps time, and what makes each caliber different.</p>
+    </div>
+    <nav class="tabs" role="tablist" aria-label="Movement collection"></nav>
+    <section id="exhibit" role="tabpanel" tabindex="0">
+      <div class="instrument">
+        <div class="instrument-main">
+          <div class="viewer" aria-label="Interactive movement diagram">
+            <div class="viewer-top"><span><i></i> <span id="figure-label"></span></span><span>SCHEMATIC <b> / </b> NOT TO SCALE</span></div>
+            <canvas id="movement" role="img"></canvas>
+            <div id="diagram-labels" class="diagram-labels"></div>
+            <div class="viewer-bottom"><span>CASEBACK SIDE</span><span>DIAL SIDE</span></div>
+          </div>
+          <div class="viewer-controls">
+            <button id="collapse" aria-label="Assemble movement" title="Assemble movement">−</button>
+            <label for="spread">ASSEMBLED</label>
+            <input id="spread" type="range" min="0" max="100" step="1" value="78" aria-label="Component separation">
+            <span class="range-end" aria-hidden="true">EXPLODED</span>
+            <button id="expand" aria-label="Fully explode movement" title="Fully explode movement">+</button>
+            <output id="spread-value" for="spread">78%</output>
+          </div>
+        </div>
+        <aside class="instrument-info" aria-label="Selected movement information">
+          <div id="info"></div>
+          <div id="instrument-actions"></div>
+        </aside>
+      </div>
+      <div id="details"></div>
+    </section>
+  </main>
+  <footer><div class="frame foot"><a class="wordmark" href="#tour"><span class="brand-icon" aria-hidden="true">✳</span> Movement Atlas</a><span>Interactive movement schematics</span></div></footer>
+</body>
+</html>
