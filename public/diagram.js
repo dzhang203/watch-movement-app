@@ -213,7 +213,7 @@ function mainPlate(c,id) {
     gear(c,-47,-21,35,44,4);gear(c,4,3,24,30,4);gear(c,39,41,27,30,4);
     gear(c,74,8,23,25,4);gear(c,104,-36,23,32,0,steel);
     spiral(c,-43,-18,13,4.2,'#e6e9d8',1.25);
-    label(c,'9F62',-53,-86,17,'#53432b');
+    label(c,'9F82',-53,-86,17,'#53432b');
     return;
   }
   const coords=positions(id);
@@ -319,7 +319,7 @@ function shield(c) {
   metal(c,plate,gold,8,'brushed');
   [[87,-27],[82,58],[-102,47],[18,94]].forEach(([x,y],i)=>screw(c,x,y,6,steel,i*.6));
   label(c,'GRAND SEIKO',6,88,14,'#584326');
-  label(c,'9F62   /   JAPAN',7,109,9,'#584326');
+  label(c,'9F82   /   JAPAN',7,109,9,'#584326');
 }
 
 function buildLayer(id,index) {

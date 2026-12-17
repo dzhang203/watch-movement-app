@@ -63,11 +63,11 @@ export const movements = {
     layers: [[1,'Reserve display','Rear reserve display','A bridge-side hand shows the remaining reserve on a 0–120 hour scale through the caseback.'],[2,'Bridges','Satin bridges & balance','Bridges support the barrel and train pivots. The balance oscillates at 4 Hz.'],[3,'Twin barrels','Sequential twin barrels','Crown winding loads the paired springs. The two barrels supply a total of five days of running time.'],[4,'Calendar','Pointer-date drive','The calendar indexes a central date hand, which reads against the numbered scale around the dial.'],[5,'Hands','Pointer date & small seconds','The hours, minutes and pointer date are central. The small-seconds hand sits at six.']]
   },
   seiko: {
-    name: 'Grand Seiko Quartz 9F', tab: 'Grand Seiko 9F', type: 'THERMOCOMPENSATED QUARTZ', figure: '9F FAMILY · 9F62 EXAMPLE',
-    description: 'The 9F62 illustrates the 9F family with a temperature-compensated quartz reference, twin-pulse motor and instant date.',
+    name: 'Grand Seiko 9F82', tab: 'Grand Seiko 9F82', type: 'THERMOCOMPENSATED QUARTZ', figure: '9F82 · SBGV245',
+    description: 'The SBGV245 uses the 9F82, with a temperature-compensated quartz reference, twin-pulse motor and instant date.',
     finish: 'A gold-colored shield and plate surround the silver battery. The sealed gear-train area is designed to keep out dust during battery changes.',
     stats: [['Accuracy', '±10 sec/year'], ['Battery', 'Approx. 3 years'], ['Quartz', '32,768 Hz'], ['Calendar', 'Instant date']],
-    sources: [['Grand Seiko Caliber 9F62', 'https://www.grand-seiko.com/uk-en/collections/movement/quartz/9F62'], ['Grand Seiko construction & finishing', 'https://www.grand-seiko.com/sg-en/worldofgrandseiko/manufacture/shinshuwatchstudio']],
+    sources: [['Grand Seiko SBGV245', 'https://www.grand-seiko.com/us-en/collections/sbgv245j'], ['Grand Seiko construction & finishing', 'https://www.grand-seiko.com/sg-en/worldofgrandseiko/manufacture/shinshuwatchstudio']],
     layers: [[0,'Battery','Silver-oxide battery','The button cell supplies electricity to the oscillator, control circuit and motor.'],[1,'Circuit & coil','Quartz, IC & motor coil','A quartz crystal sets the reference. The circuit compensates for temperature and sends two quick motor pulses per second.'],[2,'Shield','Gold-colored protective shield','The shield protects the gear train against dust during battery replacement.'],[3,'Reduction train','Motor & reduction train','The motor turns the hand train, and a spring-loaded wheel takes up backlash to reduce seconds-hand shudder.'],[4,'Date ring','Instant date','The calendar driving mechanism releases stored spring tension to advance the date rapidly.'],[5,'Hands','Central hands','The motor’s closely spaced pulses produce one visible seconds step and enough torque for substantial hands.']]
   }
 };
