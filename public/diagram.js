@@ -356,7 +356,7 @@ export function drawDiagram(canvas,{id,layer,feature,spread,layers,small=false})
   const assemblyScale=Math.min(w/(small?335:410),h/(small?145:240),1.65);
   const scale=Math.min(assemblyScale, (h-margin)/((layers.length-1)*amount*68+135));
   const gap=(amount*68+4)*scale;
-  const cy=h/2-(small?0:3);
+  const cy=h/2+(small?0:w<480?12:-3);
   const cx=w/2;
   const pos=layers.map(([index],i)=>({index,x:cx+(i-(layers.length-1)/2)*gap*.32,y:cy+(i-(layers.length-1)/2)*gap}));
   const instance=id==='oris'?150:145;
