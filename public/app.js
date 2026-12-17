@@ -1,3 +1,4 @@
+import { showScene } from './motion.js';
 import { chapters, movements } from './data.js';
 import { drawDiagram } from './diagram.js';
 
@@ -17,6 +18,75 @@ let chapter = 0;
 let readingChapter = 0;
 let field = null;
 let frameRequest = 0;
+let mode = 'stack';
+let playing = false;
+let elapsed = 0;
+let lastTime = 0;
+let timer;
+const assembly = $('#assembly');
+const play = $('#play');
+
+function setPlayback(active) {
+  clearInterval(timer);
+  playing = active;
+  play.textContent = active ? 'Ⅱ Pause' : '▶ Play';
+  lastTime = performance.now();
+  if(active) timer=setInterval(()=>{
+    const now=performance.now();
+    const bounds=canvas.getBoundingClientRect();
+    if(!document.hidden && bounds.bottom>0 && bounds.top<innerHeight) {
+      elapsed+=(now-lastTime)/1000;
+      renderScene();
+    }
+    lastTime=now;
+  },1000/20);
+}
+
+function renderScene() {
+  const id=current==='tour'?'sellita':current;
+  showScene(canvas,id,mode,Number(assembly.value),elapsed);
+}
+
+function changeMode(next) {
+  mode=next;
+  elapsed=0;
+  const stacked=mode==='stack';
+  const detail=mode==='detail';
+  const id=current==='tour'?'sellita':current;
+  const movement=movements[id];
+  for(const button of document.querySelectorAll('[data-mode]')) {
+    button.setAttribute('aria-pressed',button.dataset.mode===mode);
+  }
+  $('.viewer-controls').hidden=!stacked;
+  $('.scene-controls').hidden=stacked;
+  $('.viewer-bottom').hidden=!stacked;
+  annotations.hidden=!stacked;
+  assembly.hidden=!detail;
+  play.hidden=detail;
+  assembly.innerHTML=movement.layers.map(([index,,name])=>`<option value="${index}">${name}</option>`).join('');
+  assembly.value=current==='tour'?chapters[chapter].layer:viewState[current].selected??2;
+  let caption='Inspect an assembly';
+  if(mode==='dial') caption='Six seconds either side of midnight · real time';
+  if(mode==='train') caption=id==='seiko'
+    ? 'Twin pulses · slowed for clarity'
+    : 'Balance at ¼ speed · simplified gear ratios';
+  $('#caption').textContent=caption;
+  canvas.setAttribute('aria-label',stacked?`Exploded schematic of ${movement.name}`:`${movement.name} · ${caption}`);
+  setPlayback(!detail && !stacked);
+  renderInfo();
+  scheduleDraw();
+}
+
+$('.modes').addEventListener('click',event=>{
+  const button=event.target.closest('[data-mode]');
+  if(button)changeMode(button.dataset.mode);
+});
+play.addEventListener('click',()=>setPlayback(!playing));
+assembly.addEventListener('change',()=>{
+  viewState[current].selected=Number(assembly.value);
+  renderInfo();
+  scheduleDraw();
+});
 
 const tabName = id => id==='tour'?'Guided tour':movements[id].tab;
 const two = number => String(number).padStart(2,'0');
@@ -37,9 +107,8 @@ function setTab(id) {
   window.document.title=`${tabName(id)} · Movement Atlas`;
   const movement=movements[id==='tour'?'sellita':id];
   $('#figure-label').textContent=movement.figure;
-  canvas.setAttribute('aria-label',`Exploded schematic of ${movement.name}. Use the separation slider and component controls to explore the assembly.`);
   renderDetails(movement);
-  renderInfo();
+  changeMode(mode);
   syncControls();
   scheduleDraw();
 }
@@ -81,7 +150,7 @@ function renderDetails(movement) {
 function renderInfo() {
   const isTour=current==='tour';
   const movement=movements[isTour?'sellita':current];
-  if(isTour){
+  if(isTour && mode==='stack'){
     const item=chapters[chapter];
     info.innerHTML=`<div class="step-label"><i></i> GUIDED TOUR / ${two(chapter+1)} OF ${two(chapters.length)}</div>
       <h2>${item.name}</h2><div class="type">SELLITA SW200-1</div><p>${item.summary}</p>
@@ -95,7 +164,10 @@ function renderInfo() {
       else button.removeAttribute('aria-current');
     }
   } else {
-    const chosen=movement.layers.find(item=>item[0]===viewState[current].selected);
+    const selected=mode==='detail'?Number(assembly.value):viewState[current].selected;
+    let chosen=movement.layers.find(item=>item[0]===selected);
+    if(mode==='dial') chosen=movement.layers.at(-1);
+    if(mode==='train') chosen=movement.layers.find(item=>item[0]===3);
     info.innerHTML=`<div class="step-label"><i></i> ${movement.type}</div>
       <h2>${movement.name}</h2><p>${movement.description}</p>
       <dl class="stats">${movement.stats.map(([name,value])=>`<div><dt>${name}</dt><dd>${value}</dd></div>`).join('')}</dl>
@@ -153,8 +225,10 @@ function draw() {
   const movement=movements[id];
   const {spread,selected}=viewState[current];
   const layer=tour?chapters[chapter].layer:selected;
-  const items=drawDiagram(canvas,{id,layers:movement.layers,spread,layer,feature:tour?chapters[chapter].key:null});
-  syncLabels(items,movement,layer);
+  if(mode==='stack') {
+    const items=drawDiagram(canvas,{id,layers:movement.layers,spread,layer,feature:tour?chapters[chapter].key:null});
+    syncLabels(items,movement,layer);
+  } else renderScene();
   if(field) {
     const item=chapters[readingChapter];
     field.setAttribute('aria-label',`Exploded Sellita SW200-1 highlighting ${item.name}`);
@@ -195,7 +269,10 @@ actions.addEventListener('click',event=>{
 });
 details.addEventListener('click',event=>{
   const button=event.target.closest('[data-chapter]');
-  if(button)setChapter(Number(button.dataset.chapter));
+  if(button) {
+    if(mode!=='stack')changeMode('stack');
+    setChapter(Number(button.dataset.chapter));
+  }
 });
 annotations.addEventListener('click',event=>{
   const button=event.target.closest('[data-layer]');

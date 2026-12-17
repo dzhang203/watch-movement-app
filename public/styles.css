@@ -78,3 +78,18 @@ dd{margin:3px 0 0;font-family:var(--serif);font-size:19px;line-height:1.1}
 @media(max-width:900px){.frame{width:calc(100% - 48px)}.instrument-info{padding:26px 22px 20px}.reading-grid{gap:24px}}
 @media(max-width:670px){.frame{width:calc(100% - 28px)}.mast-inner{min-height:54px}.mast-caption{display:none}.intro{padding:28px 0 21px}.intro p{font-size:13px}.tabs{margin-bottom:13px}.tabs button{padding:10px 11px;font-size:10px}.instrument{grid-template-columns:1fr}.viewer{height:clamp(280px,82vw,410px)}.viewer-top,.viewer-bottom{left:11px;right:11px;font-size:8px}.viewer-top{top:11px}.viewer-top .scale-note{display:none}.viewer-bottom{bottom:8px}.viewer-controls{gap:7px;padding:6px 9px;min-height:47px;font-size:8px}.viewer-controls output{min-width:29px;font-size:10px}.instrument-info{padding:19px 16px}.step-pager{margin-top:15px}.role-note{margin-top:12px;padding-top:8px}.reading,.movement-notes{padding:38px 0}.reading-grid{display:block}.field-view{top:0;z-index:1;height:clamp(145px,47vw,235px);margin-bottom:15px}.reading article{min-height:0;padding:18px 0 26px}.parts{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.parts article{padding:11px}.foot .wordmark{font-size:17px}.foot{font-size:10px}.diagram-labels button{font-size:8px;padding:3px 4px}}
 @media(max-width:355px){.parts{grid-template-columns:1fr}.viewer-controls .range-end{display:none}}
+[hidden]{display:none!important}
+.modes,.scene-controls{display:flex;align-items:center;justify-content:center;gap:8px;padding:10px 12px;background:#14211b}
+.modes{border-bottom:1px solid #92a69333}
+.modes button,.scene-controls button,.scene-controls select{border:1px solid #8bac9445;border-radius:5px;padding:7px 12px;background:#203128;color:#e5ecdf;font:500 12px/1.4 var(--sans)}
+.modes button:hover,.scene-controls button:hover{background:#304b3b}
+.modes button[aria-pressed=true]{background:#d6e5cc;color:#14211b}
+.scene-controls{min-height:56px;color:#c4d4c1;border-top:1px solid #92a69333;font-size:12px;gap:16px}
+.scene-controls button{flex:none;min-width:76px}
+.scene-controls select{min-width:0;max-width:65%}
+@media(max-width:670px){
+  .modes{gap:3px;padding:7px 3px}
+  .modes button{padding:8px 4px;font-size:clamp(10px,2.9vw,12px);white-space:nowrap}
+  .scene-controls{font-size:11px;gap:8px}
+  .scene-controls select{font-size:11px}
+}

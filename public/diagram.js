@@ -29,13 +29,15 @@ function line(c,x,y,x2,y2,color,width=1) {
 }
 function rim(c,p,thickness,tone) {
   c.save();
+  const transform = c.getTransform();
+  const edge = c.createLinearGradient(-155,0,155,0);
+  [3,4,1,0,4,3,1,4,0,3,4].forEach((shade,i)=>edge.addColorStop(i/10,tone[shade]));
   for(let z=thickness;z>=1;z--) {
-    c.setTransform(1,0,-.185,.40,240,91+z);
-    const shade = (thickness-z)/thickness;
-    c.fillStyle = z===thickness ? '#1c2520' : tone[shade>.60?3:4];
+    c.setTransform(transform.a,transform.b,transform.c,transform.d,transform.e,transform.f+transform.a*z);
+    c.fillStyle = z===thickness ? '#141918' : edge;
     c.fill(p,'evenodd');
-    if(z===thickness || z===1) {
-      c.strokeStyle='#26302bc2'; c.lineWidth=1.1; c.stroke(p);
+    if(z===thickness) {
+      c.strokeStyle='#121912'; c.lineWidth=1; c.stroke(p);
     }
   }
   c.restore();
@@ -44,11 +46,22 @@ function metal(c,p,tone,thickness=4,finish='brushed') {
   rim(c,p,thickness,tone);
   const g=c.createLinearGradient(-105,-145,110,130);
   [0,.31,.47,.74,1].forEach((stop,i)=>g.addColorStop(stop,tone[i]));
-  c.fillStyle=g;
+  // Radial machining catches the light in opposing bands on turned parts.
+  if(finish==='turned') {
+    const sheen=c.createConicGradient(-.85,0,0);
+    [3,1,0,2,4,1,3,1,0,2,4,1,3].forEach((shade,i)=>sheen.addColorStop(i/12,tone[shade]));
+    c.fillStyle=sheen;
+  } else c.fillStyle=g;
   c.fill(p,'evenodd');
   c.save();
   c.clip(p,'evenodd');
-  if(finish==='stripes') {
+  if(finish==='turned') {
+    for(let r=1;r<85;r+=.9) {
+      c.strokeStyle=r%2<1?'#ffffff1a':'#21160118';
+      c.lineWidth=.27;
+      c.stroke(circle(0,0,r));
+    }
+  } else if(finish==='stripes') {
     for(let x=-275;x<220;x+=26) {
       const gradient=c.createLinearGradient(x,0,x+26,0);
       [[0,'#0b14175e'],[.13,'#18202035'],[.53,'#fcfff528'],[.89,'#ffffff58'],[1,'#d0d8d642']].forEach(([s,color])=>gradient.addColorStop(s,color));
@@ -58,8 +71,8 @@ function metal(c,p,tone,thickness=4,finish='brushed') {
   } else if(finish==='perlage') {
     for(let y=-190;y<180;y+=13) {
       for(let x=-190+(y%2)*7;x<185;x+=17) {
-        const grad=c.createRadialGradient(x-2,y-3,1,x,y,11);
-        grad.addColorStop(0,'#f5fff829'); grad.addColorStop(.72,'#121e1910'); grad.addColorStop(.91,'#eef8e832'); grad.addColorStop(1,'#0a171e31');
+        const grad=c.createConicGradient(-.3,x,y);
+        ['#10202760','#ffffff85','#11202355','#f7ffff88','#10202760'].forEach((color,i)=>grad.addColorStop(i/4,color));
         c.fillStyle=grad; c.fill(circle(x,y,11));
         c.lineWidth=.55;c.strokeStyle='#f0f4e144';c.stroke(circle(x,y,9));
       }
@@ -67,13 +80,16 @@ function metal(c,p,tone,thickness=4,finish='brushed') {
   } else if(finish==='brushed') {
     for(let y=-182;y<181;y+=.95) {
       const a=(Math.sin(y*18.15)*.5+.5);
-      c.fillStyle=a>.47?'#f9fff62c':'#1d251c29';
-      c.fillRect(-215,y,430,.38+a*.22);
+      c.fillStyle=a>.47?'#f9fff614':'#1d251c14';
+      c.fillRect(-215,y,430,.22+a*.22);
     }
   }
   c.restore();
-  c.lineWidth=2.3; c.strokeStyle='#171e1cbd';c.stroke(p);
-  c.lineWidth=1.12;c.strokeStyle='#f4f5dece';c.stroke(p);
+  const bevel=c.createLinearGradient(-30,-35,5,10);
+  [0,3,2,0,3].forEach((shade,i)=>bevel.addColorStop(i/4,tone[shade]));
+  c.lineWidth=finish==='plain'?.85:1.65;
+  c.strokeStyle=bevel;c.stroke(p);
+  c.lineWidth=.34;c.strokeStyle='#fffcea';c.stroke(p);
 }
 function label(c,text,x,y,size=12,color='#273029',angle=0) {
   c.save();c.translate(x,y);c.rotate(angle);
@@ -84,36 +100,52 @@ function label(c,text,x,y,size=12,color='#273029',angle=0) {
 }
 function screw(c,x,y,r=6,tone=steel,angle=.5) {
   c.fillStyle='#212b28'; c.fill(circle(x,y,r+1.8));
-  metal(c,circle(x,y,r),tone,2,'plain');
+  c.save();
+  c.translate(x,y);
+  metal(c,circle(0,0,r),tone,1,'plain');
+  const finish=c.createConicGradient(angle-.3,0,0);
+  [3,1,0,4,3,1,0,4,3].forEach((shade,i)=>finish.addColorStop(i/8,tone[shade]));
+  c.fillStyle=finish;
+  c.fill(circle(0,0,r*.88));
+  c.restore();
   const dx=Math.cos(angle)*r*.78,dy=Math.sin(angle)*r*.78;
   line(c,x-dx,y-dy,x+dx,y+dy,'#121c24',1.7);
 }
 function jewel(c,x,y,r=5) {
   metal(c,circle(x,y,r+2.2),steel,2,'plain');
-  metal(c,circle(x,y,r),ruby,1,'plain');
+  const gem=c.createRadialGradient(x-r*.34,y-r*.45,.1,x,y,r);
+  ['#fff3fa','#f9497c','#680024','#ed1456','#4b081f'].forEach((color,i)=>gem.addColorStop(i/4,color));
+  c.fillStyle=gem;
+  c.fill(circle(x,y,r));
   c.fillStyle='#301627';c.fill(circle(x,y,r*.29));
 }
 function gearPath(x,y,r,teeth,holes=0) {
   const p=new Path2D();
-  for(let i=0;i<teeth*4;i++) {
-    const a=i*TAU/(teeth*4), radius=r*(i%4===1||i%4===2?1:.91);
-    const px=x+radius*Math.cos(a),py=y+radius*Math.sin(a);
-    if(i===0)p.moveTo(px,py);else p.lineTo(px,py);
+  const pitch=TAU/teeth;
+  const root=r*(teeth-2.3)/(teeth+2);
+  for(let i=0;i<teeth;i++) {
+    for(const [offset,radius] of [[-.5,root],[-.31,root],[-.14,r],[.14,r],[.31,root]]) {
+      const angle=(i+offset)*pitch;
+      p.lineTo(x+radius*Math.cos(angle),y+radius*Math.sin(angle));
+    }
   }
   p.closePath();
   for(let i=0;i<holes;i++) {
-    const a=i*TAU/holes;
-    const hx=x+Math.cos(a)*r*.59,hy=y+Math.sin(a)*r*.59;
-    const hr=r*(holes===4?.24:.19);
-    p.moveTo(hx+hr,hy);p.arc(hx,hy,hr,0,TAU);p.closePath();
+    const a=i*TAU/holes,b=(i+1)*TAU/holes;
+    p.moveTo(x+r*.79*Math.cos(a+.07),y+r*.79*Math.sin(a+.07));
+    p.arc(x,y,r*.79,a+.07,b-.07);
+    p.arc(x,y,r*.24,b-.22,a+.22,true);
+    p.closePath();
   }
   return p;
 }
 function gear(c,x,y,r,teeth=32,holes=4,tone=brass) {
-  metal(c,gearPath(x,y,r,teeth,holes),tone,Math.min(5,Math.ceil(r/7)),'plain');
-  c.lineWidth=.85;c.strokeStyle='#f8e6af69';c.stroke(circle(x,y,r*.85));
-  metal(c,circle(x,y,r*.18),tone,2,'plain');
-  screw(c,x,y,Math.max(1.6,r*.095),steel,-.45);
+  c.save();
+  c.translate(x,y);
+  metal(c,gearPath(0,0,r,teeth,holes),tone,2,'turned');
+  metal(c,circle(0,0,r*.18),tone,2,'plain');
+  screw(c,0,0,Math.max(1.6,r*.095),steel,-.45);
+  c.restore();
 }
 function spiral(c,x,y,r,turns,color,width=1.7) {
   c.beginPath();
@@ -124,15 +156,25 @@ function spiral(c,x,y,r,turns,color,width=1.7) {
   }
   c.lineWidth=width;c.strokeStyle=color;c.stroke();
 }
-function barrel(c,x,y,r) {
-  metal(c,gearPath(x,y,r,54),brass,10);
+function barrel(c,x,y,r,teeth=54) {
+  c.save();
+  c.translate(x,y);
+  metal(c,gearPath(0,0,r,teeth),brass,4,'turned');
+  c.restore();
   metal(c,circle(x,y,r*.86),dark,1,'plain');
   spiral(c,x,y,r*.79,6.4,'#222c2c',3.2);
   spiral(c,x,y,r*.79,6.4,'#d6dbcd',1.6);
   screw(c,x,y,r*.12,steel);
 }
 function balance(c,x,y,r,tone=brass) {
-  metal(c,ring(x,y,r,r*.79),tone,5,'plain');
+  c.save();
+  c.translate(x,y);
+  metal(c,ring(0,0,r,r*.84),tone,4,'turned');
+  for(let i=0;i<6;i++) {
+    c.rotate(TAU/6);
+    screw(c,0,r*.92,1.65,steel);
+  }
+  c.restore();
   for(let i=0;i<3;i++) {
     const a=i*TAU/3;
     line(c,x,y,x+Math.cos(a)*r*.91,y+Math.sin(a)*r*.91,'#dfbf7c',4);
@@ -185,10 +227,17 @@ function mechanicalBridges(c,id) {
     : zenith
       ? 'M -147 32 Q -148 -7 -122 -46 Q -88 -96 -35 -106 Q 13 -116 54 -88 Q 76 -70 108 -77 Q 133 -78 144 -58 Q 159 -24 128 -8 L 80 6 Q 64 10 47 43 Q 33 74 9 64 Q -10 55 -29 53 Q -49 49 -74 76 Q -99 98 -130 79 Q -143 68 -147 32 Z'
       : 'M -140 30 Q -151 -34 -115 -76 Q -76 -124 -36 -115 L 9 -101 Q 27 -92 53 -105 Q 78 -115 95 -100 L 132 -66 Q 153 -43 137 -18 Q 125 -1 98 3 L 47 4 Q 36 8 25 31 L 5 64 Q -7 79 -29 73 L -52 67 Q -80 61 -93 85 Q -117 109 -131 82 Z');
-  [[-10,-16,17],[-70,-39,8],[58,-37,10],[-108,31,13]].forEach(([x,y,r])=>bridge.addPath(circle(x,y,r)));
+  const bearings=[[-10,-16,13],[-70,-39,9],[58,-37,10],[-108,31,9]];
+  for(const [x,y,r] of bearings)bridge.addPath(circle(x,y,r));
   metal(c,bridge,tone,8,oris?'brushed':'stripes');
-  [[-10,-16],[-70,-39],[58,-37],[-108,31]].forEach(([x,y])=>jewel(c,x,y,5.4));
-  [[-104,-66],[-124,58],[100,-48],[positions(id).balance[0]-19,-9]].forEach(([x,y],i)=>screw(c,x,y,6.3,id==='sellita'?blue:steel,.4+i*.9));
+  for(const [x,y,r] of bearings) {
+    c.save();
+    c.translate(x,y);
+    metal(c,circle(0,0,r),steel,1,'turned');
+    jewel(c,0,0,5.4);
+    c.restore();
+  }
+  [[-90,-57],[-124,58],[100,-48],[oris?65:-102,-9]].forEach(([x,y],i)=>screw(c,x,y,6.3,id==='sellita'?blue:steel,.4+i*.9));
   const [bx,by,br]=positions(id).balance;
   balance(c,bx,by,br,oris?nickel:brass);
   const cock=path(`M ${bx-26} ${by-37} q 14 -9 25 4 l 22 24 q 9 15 -4 22 q -9 7 -19 -2 l -30 -28 q -10 -12 6 -20 z`);
@@ -322,23 +371,35 @@ function shield(c) {
   label(c,'9F82   /   JAPAN',7,109,9,'#584326');
 }
 
-function buildLayer(id,index) {
-  const canvas=document.createElement('canvas');
-  canvas.width=480;canvas.height=185;
-  const c=canvas.getContext('2d');
-  c.setTransform(1,0,-.185,.40,240,91);
+function paintLayer(c,id,index) {
+
   if(index===0){ if(id==='seiko')battery(c);else rotor(c,id); }
   if(index===1){ if(id==='seiko')circuit(c);else if(id==='oris')reserve(c);else automatic(c,id); }
   if(index===2){ if(id==='seiko')shield(c);else mechanicalBridges(c,id); }
   if(index===3)mainPlate(c,id);
   if(index===4)calendar(c,id);
   if(index===5)hands(c,id);
+}
+
+// Rasterize each assembly once at print-like density, including its polished edges.
+function buildLayer(id,index) {
+  const canvas=document.createElement('canvas');
+  const density=3;
+  canvas.width=480*density;
+  canvas.height=185*density;
+  const c=canvas.getContext('2d');
+  c.scale(density,density);
+  c.transform(1,0,-.185,.40,240,91);
+  paintLayer(c,id,index);
   return canvas;
 }
 
 function imageFor(id,index) {
   const key=id+index;
-  if(!cache.has(key))cache.set(key,buildLayer(id,index));
+  if(!cache.has(key)) {
+    if(cache.size>=6)cache.delete(cache.keys().next().value);
+    cache.set(key,buildLayer(id,index));
+  }
   return cache.get(key);
 }
 
@@ -368,13 +429,20 @@ export function drawDiagram(canvas,{id,layer,feature,spread,layers,small=false})
     }
     c.restore();
   }
-  for(const item of [...pos].reverse()){
+  c.save();
+  c.imageSmoothingQuality='high';
+  c.shadowColor='#020908ad';
+  c.shadowBlur=9*ratio;
+  c.shadowOffsetY=6*ratio;
+  const order=[...pos].reverse();
+  if(amount>.25 && layer!==null)order.sort((a,b)=>Number(a.index===layer)-Number(b.index===layer));
+  for(const item of order){
     const show=layer===null||layer===item.index||amount<.18;
     const art=imageFor(id,item.index);
-    c.globalAlpha=show?1:.39;
+    c.globalAlpha=show?1:.53;
     c.drawImage(art,item.x-240*scale,item.y-91*scale,480*scale,185*scale);
   }
-  c.globalAlpha=1;
+  c.restore();
   const current=pos.find(item=>item.index===layer);
   if(current && amount>.22 && feature) {
     const coords=positions(id);
@@ -397,3 +465,6 @@ export function drawDiagram(canvas,{id,layer,feature,spread,layers,small=false})
     return {index:item.index,y,right};
   });
 }
+
+export { steel, brass, blue, gold, silver, copper, dark, palette, circle, ring, path,
+  metal, line, label, gear, barrel, screw, spiral, jewel, hand, paintLayer };
